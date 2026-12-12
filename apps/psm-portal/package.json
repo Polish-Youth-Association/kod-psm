@@ -6,7 +6,8 @@
     "postinstall": "node scripts/patch-next-node22.js",
     "dev": "next dev -p 3000",
     "build": "next build",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "next": "16.1.6",
