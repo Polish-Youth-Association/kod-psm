@@ -1,66 +1,46 @@
 # psm-portal
 
-Next.js 16 (App Router) frontend, built as a **static export** (`output: "export"`) and hosted on
-**GitHub Pages**. It is the UI hub for PSM internal tools. There is no server: the browser calls the
-**Wix Velo** backend directly via `src/lib/wixApi.ts` (the `/_functions` HTTP endpoints), attaching a
-**Google Sign-In** ID token that the Velo `assertPsmStaff` gate verifies (`@polishyouth.org` only).
+Next.js 16 (App Router), React 19, Tailwind CSS 3, TypeScript. Built as a static export and hosted
+on GitHub Pages. No server: the browser calls the Wix Velo backend (`michal-bienias/psm`) through
+`src/lib/wixApi.ts`. See the root `CLAUDE.md` for commands, shipping rules and constraints.
 
-## Stack
+## Pages and the endpoints they call
 
-- Next.js 16 (static export), React 19, Tailwind CSS, TypeScript
-- Google Identity Services for sign-in (`src/lib/googleAuth.ts`); no server-side auth/deps
+Endpoints are Wix HTTP functions at `NEXT_PUBLIC_WIX_FUNCTIONS_BASE` (`/_functions/<name>`),
+defined in `src/backend/http-functions.js` of the Wix repo.
 
-## Dev
+| Route | What it does | Endpoints |
+|-------|--------------|-----------|
+| `/` | Home: tool cards | none |
+| `/onboarding-queue` | Pending member sign-ups: assign ID, approve (welcome email + certificate) or delete | `GET/DELETE /queue`, `POST /approve`, `GET /memberIds` |
+| `/member-onboarding` | Send a member welcome email by hand, with certificate | `POST /member` |
+| `/volunteer-onboarding` | Onboard a volunteer: Workspace account, groups, Slack, agreement | `POST /volunteer`, `POST /volunteerFinish` |
+| `/listings` | Volunteer job listings: create, publish, close | `GET/POST /jobs`, `GET /org` |
+| `/applicants` | Applicants per listing: status and internal notes | `GET/POST /applicants`, `GET /jobs` |
+| `/org` | Org chart from Google Workspace | `GET /org` |
+| `/data` | Read-only member data viewer (members of `cms-viewers@` only) | `GET /cms` |
+| `/access` | Access vault: request, approve, revoke temporary inbox or data access | `GET/POST /vault` |
+| `/chat` | PSM assistant (Groq, via the backend) | `POST /chat` |
 
-```bash
-pnpm --filter @kod-psm/psm-portal run dev   # http://localhost:3000
-pnpm --filter @kod-psm/psm-portal run build
-```
+Navigation groups pages into sections ("Volunteers", "Members") in `src/components/topNav.tsx` and
+`sectionTabs.tsx`. A new page needs an entry there and usually a card on the home page.
 
-## Pages
+## Shared pieces
 
-| Route | Description |
-|-------|-------------|
-| `/` | Home — tool cards linking to each feature |
-| `/volunteer-onboarding` | Form to onboard a new volunteer (creates Google Workspace account, Slack, groups) |
-| `/member-onboarding` | Send a welcome email to a member by hand; the backend generates + attaches their certificate |
-| `/onboarding-queue` | Pending member sign-ups: assign ID, approve (welcome email + certificate) or delete |
-| `/listings` | Volunteer job listings: create, publish/close (open ones show on the public Join Our Team page) |
-| `/applicants` | Applicants per listing: status (new/interviewing/accepted/rejected) + internal notes |
-| `/chat` | PSM assistant, openai/gpt-oss-120b + browser search on Groq via Velo (session-based, history sent with each request) |
-
-## Backend calls
-
-No API routes. `src/lib/wixApi.ts` calls the Wix Velo `/_functions` endpoints (`chat`, `queue`, `jobs`, `applicants`,
-`approve`, `member`, `volunteer`, `volunteerFinish`) with the Google ID token as a Bearer header.
-The Velo backend source lives in `wix-velo/` at the repo root.
-
-## Environment Variables
-
-Build-time public vars (set as GitHub Actions repo *variables* for the Pages build):
-
-```bash
-NEXT_PUBLIC_WIX_FUNCTIONS_BASE=https://<your-wix-site>/_functions
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=<google-oauth-web-client-id>   # must equal Velo secret GOOGLE_OAUTH_CLIENT_ID
-```
+- `src/components/clientShell.tsx`: sign-in gate and page frame
+- `src/components/userContext.tsx`: the signed-in user
+- `src/components/toast.tsx`, `field.tsx`, `icons.tsx`: use these before adding new UI primitives
+- `src/lib/googleAuth.ts`: Google sign-in and ID token refresh
 
 ## Styling
 
-Tailwind CSS with PSM brand tokens defined in `tailwind.config.ts`:
+Tailwind with PSM brand tokens in `tailwind.config.ts`:
 
 | Token | Value | Usage |
 |-------|-------|-------|
 | `brand-red` | `#C8102E` | Primary buttons, active nav, accents |
 | `brand-red-dark` | `#A00D24` | Button hover |
-| `brand-red-light` | `#FEF2F4` | Icon backgrounds, active nav bg |
+| `brand-red-light` | `#FEF2F4` | Icon backgrounds, active nav background |
 | `brand-dark` | `#111827` | Body text |
 | `brand-gray` | `#6B7280` | Secondary text |
 | `brand-border` | `#E5E7EB` | Card and input borders |
-
-## Key Constraints
-
-- **PostCSS config must be `postcss.config.js` (CJS)** — never `.mjs`. Next.js build workers load it via `require()`.
-- **`turbopack.root`** is set to the monorepo root in `next.config.ts` — do not remove this.
-- The `postinstall` script runs `scripts/patch-next-node22.js` to fix Node.js 22 + Next.js 16 incompatibilities. Do not remove this hook.
-- **Static export only** — no API routes, no Server Components doing data fetch, no `next/headers`.
-  `next/image` is unusable (optimizer doesn't run); use plain `<img>`.
