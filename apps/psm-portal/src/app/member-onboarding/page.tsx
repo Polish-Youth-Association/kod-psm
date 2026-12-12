@@ -5,6 +5,7 @@ import { wixApi } from "@/lib/wixApi";
 import { Field, PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { IconAward, IconSend } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 type MemberOnboardingRecord = {
   id: string;
@@ -66,7 +67,7 @@ export default function MemberOnboardingPage() {
       });
 
       if (!json?.ok) {
-        throw new Error((json as any)?.error ?? "Backend rejected the request");
+        throw new Error((json as { error?: string })?.error ?? "Backend rejected the request");
       }
 
       const certStatus = attachCertificate ? json.certStatus ?? "generated" : "skipped";
@@ -89,8 +90,8 @@ export default function MemberOnboardingPage() {
         certStatus === "failed" && json.certError ? json.certError : `${memberId} → ${form.email.trim()}`
       );
       setForm(EMPTY);
-    } catch (err: any) {
-      toast("error", "Couldn't send the email", err?.message ?? String(err));
+    } catch (err) {
+      toast("error", "Couldn't send the email", errorMessage(err));
     } finally {
       setSubmitting(false);
     }

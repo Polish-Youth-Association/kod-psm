@@ -5,6 +5,7 @@ import { wixApi } from "@/lib/wixApi";
 import { Field, PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { IconCheck, IconCopy, IconUserPlus } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 type VolunteerOnboardingRequest = {
   id: string;
@@ -104,7 +105,7 @@ export default function VolunteerOnboardingPage() {
       };
 
       const result = await wixApi.provisionVolunteer(payload);
-      if (!result?.ok) throw new Error((result as any)?.error ?? "Backend rejected request");
+      if (!result?.ok) throw new Error((result as { error?: string })?.error ?? "Backend rejected request");
 
       // Surface the temp password once to the admin — the emailed copy is the primary
       // channel, but if that fails this is the only other place it exists.
@@ -157,9 +158,9 @@ export default function VolunteerOnboardingPage() {
         birthday: "",
         phoneNumber: ""
       });
-    } catch (err: any) {
-      setError(err?.message ?? String(err));
-      toast("error", "Couldn't create the account", err?.message ?? String(err));
+    } catch (err) {
+      setError(errorMessage(err));
+      toast("error", "Couldn't create the account", errorMessage(err));
     } finally {
       setSubmitting(false);
     }

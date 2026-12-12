@@ -21,6 +21,7 @@ let initialized = false;
 
 declare global {
   interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Google Identity Services global, loaded from a script tag
     google?: any;
   }
 }

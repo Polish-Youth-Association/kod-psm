@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { wixApi, type CmsPage } from "@/lib/wixApi";
 import { PageHeader } from "@/components/field";
 import { IconChevron, IconLock, IconRefresh, IconSearch, IconX } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 // The backend decides which columns each view shows; every allowlisted field is in the detail panel.
 const PAGE_SIZE = 50;
@@ -11,7 +12,7 @@ const SKELETON_COLS = 7;
 
 function fmt(key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "object" && v && "$date" in (v as any)) v = (v as any).$date;
+  if (typeof v === "object" && v && "$date" in v) v = (v as { $date: unknown }).$date;
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if ((key.endsWith("Date") || key.endsWith("At") || key.endsWith("Time")) && typeof v === "string" && !isNaN(Date.parse(v))) {
     return new Date(v).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
@@ -36,6 +37,7 @@ export default function DataPage() {
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" } | null>(null); // null = view default
   const [page, setPage] = useState(0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- CMS row, see CmsPage.items
   const [selected, setSelected] = useState<Record<string, any> | null>(null);
   const reqId = useRef(0);
 
@@ -63,9 +65,9 @@ export default function DataPage() {
       if (id !== reqId.current) return; // a newer request superseded this one
       setData(res);
       setDenied(false);
-    } catch (e: any) {
+    } catch (e) {
       if (id !== reqId.current) return;
-      const msg = e?.message ?? String(e);
+      const msg = errorMessage(e);
       if (/not in .*cms-viewers/i.test(msg)) setDenied(true);
       else setError(msg);
     } finally {

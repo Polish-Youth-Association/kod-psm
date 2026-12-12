@@ -23,15 +23,17 @@ async function call<T>(method: string, path: string, body?: unknown, retried = f
   });
   const json = await res.json().catch(() => ({}));
   // Token rejected (expired/revoked between our check and the backend's): get a new one, retry once.
-  if ((res.status === 401 || res.status === 403) && /id token/i.test((json as any)?.error ?? "") && !retried) {
+  if ((res.status === 401 || res.status === 403) && /id token/i.test((json as { error?: string })?.error ?? "") && !retried) {
     invalidateIdToken();
     return call<T>(method, path, body, true);
   }
-  if (!res.ok) throw new Error((json as any)?.error || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error((json as { error?: string })?.error || `HTTP ${res.status}`);
   return json as T;
 }
 
-// Mirrors the old /api/* surface 1:1.
+/** A date as Wix returns it: an ISO string, or `{ $date }` for Date fields in CMS rows. */
+export type WixDate = string | number | Date | { $date: string } | null | undefined;
+
 export type IssuedId = { memberId: string; prefix: string; number: string; issuedAt: string | null };
 export type RecentMemberIds = {
   ok: boolean;
@@ -61,6 +63,7 @@ export type CmsPage = {
   fields: CmsField[];
   columns: string[];
   filters: { onboardingStatus?: string[] };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- CMS rows: the backend chooses the fields per view
   items: Record<string, any>[];
   total: number;
   page: number;
@@ -78,10 +81,10 @@ export type VaultRequest = {
   hours: number;
   status: "PENDING" | "ACTIVE" | "EXPIRED" | "REVOKED" | "DENIED" | "CANCELLED";
   approver: string | null;
-  createdAt: any;
-  decidedAt: any;
-  expiresAt: any;
-  endedAt: any;
+  createdAt: WixDate;
+  decidedAt: WixDate;
+  expiresAt: WixDate;
+  endedAt: WixDate;
   note: string | null;
 };
 export type VaultState = {
@@ -108,9 +111,9 @@ export type JobListing = {
   ownerEmail: string;
   status: ListingStatus;
   createdBy: string;
-  createdAt: any;
-  updatedAt: any;
-  openedAt: any;
+  createdAt: WixDate;
+  updatedAt: WixDate;
+  openedAt: WixDate;
   applicants?: { total: number; NEW: number };
 };
 
@@ -132,14 +135,15 @@ export type Applicant = {
   status: ApplicantStatus;
   notes: string;
   statusBy: string;
-  statusAt: any;
-  createdAt: any;
+  statusAt: WixDate;
+  createdAt: WixDate;
 };
 
 export const wixApi = {
   chat: (history: { role: string; text: string }[], message: string) =>
     call<{ ok: boolean; reply?: string; error?: string }>("POST", "/chat", { history, message }),
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw member rows from the Wix collection
   listQueue: () => call<{ ok: boolean; members: any[] }>("GET", "/queue"),
 
   deleteFromQueue: (docId: string) =>
@@ -177,6 +181,7 @@ export const wixApi = {
     call<{ ok: boolean; message?: string; certStatus?: string; certUrl?: string; certError?: string | null }>("POST", "/member", payload),
 
   provisionVolunteer: (payload: Record<string, unknown>) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Google Directory user object
     call<{ ok: boolean; requestId: string; user: any; tempPassword: string }>("POST", "/volunteer", payload),
 
   finishVolunteer: (requestId: string) =>

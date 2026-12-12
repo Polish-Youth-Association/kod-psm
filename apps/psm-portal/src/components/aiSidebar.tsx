@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { useUser } from "./userContext";
 import { wixApi } from "@/lib/wixApi";
 import { IconSparkles } from "./icons";
+import { errorMessage } from "@/lib/errors";
 
 const CONTEXT_WINDOW = 16_384;
 
@@ -52,8 +53,8 @@ export function AiSidebar({ open, onClose }: { open: boolean; onClose: () => voi
         ...prev,
         { id: `msg_${Date.now()}`, role: "model" as const, text: json.reply ?? "" },
       ]);
-    } catch (err: any) {
-      setError(err?.message ?? String(err));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
       inputRef.current?.focus();

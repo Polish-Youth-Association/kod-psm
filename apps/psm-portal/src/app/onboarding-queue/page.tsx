@@ -6,6 +6,7 @@ import { LastIdsPanel } from "@/components/lastIds";
 import { PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { IconCheck, IconRefresh, IconTrash } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 type Member = {
   docId: string;
@@ -98,10 +99,10 @@ export default function OnboardingQueuePage() {
     setError(null);
     try {
       const data = await wixApi.listQueue();
-      if (!data.ok) throw new Error((data as any).error ?? "Failed to load queue");
+      if (!data.ok) throw new Error((data as { error?: string }).error ?? "Failed to load queue");
       setMembers(data.members ?? []);
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -146,7 +147,7 @@ export default function OnboardingQueuePage() {
 
     try {
       const data = await wixApi.approve(member.docId, firstName, memberId);
-      if (!data.ok) throw new Error((data as any).error ?? "Approval failed");
+      if (!data.ok) throw new Error((data as { error?: string }).error ?? "Approval failed");
 
       setRowSuccess((prev) => ({
         ...prev,
@@ -162,9 +163,9 @@ export default function OnboardingQueuePage() {
       setTimeout(() => {
         setMembers((prev) => prev.filter((m) => m.docId !== member.docId));
       }, 2000);
-    } catch (e: any) {
-      setRowErrors((prev) => ({ ...prev, [member.docId]: e?.message ?? String(e) }));
-      toast("error", "Approval failed", e?.message ?? String(e));
+    } catch (e) {
+      setRowErrors((prev) => ({ ...prev, [member.docId]: errorMessage(e) }));
+      toast("error", "Approval failed", errorMessage(e));
     } finally {
       setApproving((prev) => ({ ...prev, [member.docId]: false }));
     }
@@ -181,11 +182,11 @@ export default function OnboardingQueuePage() {
 
     try {
       const data = await wixApi.deleteFromQueue(member.docId);
-      if (!data.ok) throw new Error((data as any).error ?? "Delete failed");
+      if (!data.ok) throw new Error((data as { error?: string }).error ?? "Delete failed");
 
       setMembers((prev) => prev.filter((m) => m.docId !== member.docId));
-    } catch (e: any) {
-      setRowErrors((prev) => ({ ...prev, [member.docId]: e?.message ?? String(e) }));
+    } catch (e) {
+      setRowErrors((prev) => ({ ...prev, [member.docId]: errorMessage(e) }));
     } finally {
       setDeleting((prev) => ({ ...prev, [member.docId]: false }));
     }

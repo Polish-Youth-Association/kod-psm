@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { useUser } from "@/components/userContext";
 import { wixApi } from "@/lib/wixApi";
 import { IconSparkles } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 const SUGGESTIONS = [
   "How do I onboard a new member?",
@@ -57,8 +58,8 @@ export default function ChatPage() {
         ...prev,
         { id: `msg_${Date.now()}`, role: "model" as const, text: json.reply ?? "" }
       ]);
-    } catch (err: any) {
-      setError(err?.message ?? String(err));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
       inputRef.current?.focus();

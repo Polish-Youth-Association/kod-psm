@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUser } from "./userContext";
@@ -34,12 +34,12 @@ export function TopNav({
   const initial = (userEmail ?? "?").charAt(0).toUpperCase();
 
   // Close the mobile menu on navigation.
-  useEffect(() => setMenuOpen(false), [pathname]);
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <header className="sticky top-0 z-30 glass border-x-0 border-t-0 border-b-black/[0.06]">
       <nav className="h-16 max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-3">
-        <Link href="/" className="flex items-center shrink-0 mr-2" aria-label="PSM Portal home">
+        <Link href="/" onClick={closeMenu} className="flex items-center shrink-0 mr-2" aria-label="PSM Portal home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="https://static.wixstatic.com/media/d7f1c6_4692e1506cb8406798ac7defaf85bed1~mv2.png"
@@ -59,6 +59,7 @@ export function TopNav({
               <Link
                 key={href}
                 href={href}
+                onClick={closeMenu}
                 title={label}
                 className={[
                   "relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200",
@@ -125,6 +126,7 @@ export function TopNav({
                 <Link
                   key={href}
                   href={href}
+                  onClick={closeMenu}
                   className={[
                     "flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold",
                     active
@@ -139,6 +141,7 @@ export function TopNav({
             })}
             <Link
               href="/chat"
+              onClick={closeMenu}
               className={[
                 "flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold",
                 onChatPage ? "text-white bg-gradient-to-br from-brand-red to-brand-rose" : "text-gray-700 hover:bg-black/[0.04]",

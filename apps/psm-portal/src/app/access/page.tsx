@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { wixApi, type VaultRequest, type VaultState } from "@/lib/wixApi";
+import { wixApi, type VaultRequest, type VaultState, type WixDate } from "@/lib/wixApi";
 import { PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { IconCheck, IconDatabase, IconKey, IconMail, IconRefresh, IconX } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 const DURATION_LABEL: Record<number, string> = { 4: "4 hours", 24: "1 day", 72: "3 days", 168: "1 week" };
 
@@ -17,13 +18,13 @@ const STATUS_STYLE: Record<VaultRequest["status"], string> = {
   CANCELLED: "bg-gray-100 text-gray-500",
 };
 
-function toDate(v: any): Date | null {
+function toDate(v: WixDate): Date | null {
   if (!v) return null;
   const d = new Date(typeof v === "object" && "$date" in v ? v.$date : v);
   return isNaN(d.getTime()) ? null : d;
 }
 
-function timeLeft(v: any) {
+function timeLeft(v: WixDate) {
   const d = toDate(v);
   if (!d) return "";
   const ms = d.getTime() - Date.now();
@@ -34,7 +35,7 @@ function timeLeft(v: any) {
   return `${Math.max(1, Math.floor(ms / 60000))}m left`;
 }
 
-function when(v: any) {
+function when(v: WixDate) {
   const d = toDate(v);
   return d ? d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 }
@@ -96,8 +97,8 @@ export default function AccessPage() {
       const s = await wixApi.vault();
       setState(s);
       setResource((cur) => cur || s.resources[0]?.id || "");
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -113,8 +114,8 @@ export default function AccessPage() {
       await wixApi.vaultAction(body);
       toast("success", ok, "");
       await load();
-    } catch (e: any) {
-      toast("error", "That didn't work", e?.message ?? String(e));
+    } catch (e) {
+      toast("error", "That didn't work", errorMessage(e));
     } finally {
       setBusy(null);
     }
