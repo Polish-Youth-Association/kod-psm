@@ -1,73 +1,47 @@
 # kod-psm
 
-Code for the Polish Youth Association (PSM) staff portal.
+The Polish Youth Association (PSM) staff portal, live at [portal.polishyouth.org](https://portal.polishyouth.org).
 
-- **Frontend:** `apps/psm-portal`, a Next.js static export hosted on **GitHub Pages**.
-- **Backend:** `wix-velo/`, Wix Velo HTTP functions + **Wix CMS** for data.
+- **Frontend (this repo):** `apps/psm-portal`, a Next.js static export hosted on GitHub Pages.
+- **Backend (separate repo):** Wix Velo functions and Wix CMS data on the PSM Wix site. The code
+  is in the private repo `michal-bienias/psm`.
 
----
+Staff sign in with their `@polishyouth.org` Google account. The portal covers member onboarding
+(queue, approval, welcome email, certificate), volunteer onboarding, job listings and applicants,
+the org chart, a member data viewer and temporary access requests.
 
-## 📁 Repository Structure
-
-```text
-kod-psm/
-│
-├── apps/
-│   └── psm-portal/          # Next.js staff portal (static export → GitHub Pages)
-│
-├── wix-velo/                # Version-controlled source for the Wix Velo backend
-│   ├── backend/             # http-functions + backend modules
-│   └── reference/           # Email/signature HTML + delegation codes kept from the retired services
-│
-├── .github/
-│   └── workflows/
-│       ├── pages.yaml       # Build + deploy psm-portal to GitHub Pages
-│       └── security.yaml    # Report-only security scans
-│
-├── docs/                    # Developer documentation
-├── pnpm-workspace.yaml
-├── pnpm-lock.yaml
-└── README.md
-```
-
-The Cloud Run services that used to live in `apps/` (and the `libs/` they shared) have been
-removed. Their behavior was ported to `wix-velo/backend/`; see `wix-velo/CUTOVER.md` and git history.
-
----
-
-## 🧰 Tech Stack
-
-- **TypeScript**, **Next.js 16**, **React 19**, **Tailwind CSS**
-- **pnpm** workspaces
-- **Wix Velo** (backend functions + Secrets Manager) and **Wix CMS** (data)
-- **Google Workspace** APIs (account provisioning, Gmail) via a delegated service account
-- **Google Sign-In** gates the portal and every backend call
-
----
-
-## 🚀 CI/CD Workflows
-
-One pipeline: **merge to `main` → auto-deploy.**
-
-**pages.yaml** | Builds the `psm-portal` static export and publishes it to **GitHub Pages** on every push to `main`.
-**security.yaml** | Report-only security scans (Gitleaks, pnpm audit, Semgrep, Trivy IaC, zizmor) on push to `main`.
-
-The `wix-velo/` code is synced into the Wix site separately; it is not deployed by GitHub Actions.
-
----
-
-## 🔀 Branch Strategy
-
-- **main** → the only long-lived branch; merging to it deploys to GitHub Pages.
-- Feature branches → daily development, PR'd into `main`.
-
----
-
-## 🛠️ Local Development
-
-Install dependencies:
+## Develop
 
 ```bash
 pnpm install
-pnpm --filter @kod-psm/psm-portal run dev
+pnpm dev          # http://localhost:3000
+pnpm build        # static export -> apps/psm-portal/out
+pnpm lint
+pnpm typecheck
 ```
+
+To talk to a backend locally, create `apps/psm-portal/.env.local`:
+
+```bash
+NEXT_PUBLIC_WIX_FUNCTIONS_BASE=https://<wix-site>/_functions
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=<google-oauth-web-client-id>
+```
+
+## Ship
+
+- Work on a branch and open a pull request. `ci.yaml` builds, lints and typechecks it.
+- Merging to `main` deploys to GitHub Pages (`pages.yaml`). There is no staging environment.
+- A feature that needs a backend change also needs a pull request in `michal-bienias/psm`.
+  Merge the backend first.
+
+`security.yaml` runs report-only scans (Gitleaks, pnpm audit, Semgrep, Trivy, zizmor) on push to `main`.
+
+## Layout
+
+```text
+apps/psm-portal/     the portal (pages in src/app, backend client in src/lib/wixApi.ts)
+docs/                delegation-prefixes.json (member ID prefix codes)
+.github/workflows/   ci.yaml, pages.yaml, security.yaml
+```
+
+`CLAUDE.md` and `apps/psm-portal/CLAUDE.md` hold the working rules for Claude sessions.

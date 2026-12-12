@@ -1,77 +1,66 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code when working in this repository.
 
-## Repo Overview
+## What this repo is
 
-This is a **pnpm workspaces** repo for the Polish Youth Association (PSM) staff portal.
+The **PSM staff portal** (Polish Youth Association): one Next.js app, `apps/psm-portal`, built as a
+static export and served from **GitHub Pages** at `portal.polishyouth.org`.
 
-- `apps/psm-portal` — the only app: Next.js static export, deployed to **GitHub Pages**
-- `wix-velo/` — version-controlled source for the **Wix Velo** backend (data in **Wix CMS**)
-- `wix-velo/reference/` — email/signature HTML and delegation codes kept from the retired Cloud Run
-  services; source material for `wix-velo/backend/templates.js` and `email.js`
+**The backend is not in this repo.** It is the Wix Velo code of the live Wix site, in the private
+repo **`michal-bienias/psm`** (`src/backend/`). Data lives in Wix CMS collections, secrets in Wix
+Secrets Manager. This repo used to carry a copy under `wix-velo/`; it went stale and was removed.
+Do not recreate it. Read and change backend code in `michal-bienias/psm`.
 
-The old Cloud Run services (`apps/*` other than the portal) and `libs/*` were removed — nothing
-deployed or called them after the cutover to Wix. See `wix-velo/CUTOVER.md` and git history.
-
-## Common Commands
+## Commands
 
 ```bash
 pnpm install
-pnpm --filter @kod-psm/psm-portal run dev
-pnpm --filter @kod-psm/psm-portal run build   # static export -> apps/psm-portal/out
-pnpm --filter @kod-psm/psm-portal run lint
+pnpm dev          # http://localhost:3000
+pnpm build        # static export -> apps/psm-portal/out
+pnpm lint
+pnpm typecheck
 ```
 
-## Architecture
+There are no tests. `pnpm build`, `pnpm lint` and `pnpm typecheck` are the checks, and CI runs all
+three on every pull request (`.github/workflows/ci.yaml`).
 
-### psm-portal — the user-facing hub
+## How a change ships
 
-All user-facing UI lives in psm-portal. It is a static export with no API routes: pages call the
-Wix Velo backend directly via `src/lib/wixApi.ts` (`NEXT_PUBLIC_WIX_FUNCTIONS_BASE`), sending the
-Google Sign-In ID token as a bearer token.
+- **Merge to `main` deploys to production** (`.github/workflows/pages.yaml`). There is no staging.
+- A feature that needs a new or changed endpoint is **two pull requests**: the endpoint in
+  `michal-bienias/psm` and the UI here. Link each from the other, and say which must merge first.
+  Merging the portal before its endpoint is live breaks that page for staff.
+- Anything that needs a manual step outside git (a Wix CMS collection or field, a Wix secret, a
+  Google Admin scope or group, a repo Actions variable) goes in the PR description under
+  "Manual steps". Only Michal can do those.
 
-Pages:
-- `/` — home with tool cards
-- `/volunteer-onboarding` — volunteer onboarding form
-- `/member-onboarding` — member welcome email form
-- `/onboarding-queue` — pending member queue (approve / delete)
-- `/chat` — AI assistant (Groq via Velo)
+## Portal rules
 
-See `apps/psm-portal/CLAUDE.md` for full details.
+- **Static export only**: no API routes, no server components that fetch, no `next/headers`,
+  no `next/image` (use `<img>`).
+- All backend calls go through `apps/psm-portal/src/lib/wixApi.ts`, which sends the Google Sign-In
+  ID token as a bearer token. Add new endpoints there, typed.
+- Sign-in is Google Identity Services (`src/lib/googleAuth.ts`), `@polishyouth.org` accounts only.
+  The backend re-checks every request; the portal's gate is a convenience, not the security boundary.
+- Keep `postcss.config.js` as CommonJS, keep `turbopack.root` in `next.config.ts`, and keep the
+  `postinstall` patch (`scripts/patch-next-node22.js`). Each fixes a real build failure.
 
-### wix-velo — the backend
+See `apps/psm-portal/CLAUDE.md` for pages, endpoints and styling.
 
-`wix-velo/backend/http-functions.js` is the browser-facing surface (`/_functions/<name>`). Every
-handler must call `assertPsmStaff` (`backend/auth.js`) first — it is the only security boundary.
-The code is synced into the Wix site separately (`wix dev`/`wix push` or Studio↔GitHub); merging to
-`main` does not deploy it. See `wix-velo/README.md`.
+## Environment
 
-### psm-portal specifics
+Build-time public variables, set as repo Actions *variables* for CI and in
+`apps/psm-portal/.env.local` for local work (never commit `.env` files):
 
-- Uses **Next.js App Router** (`src/app/`).
-- Tailwind CSS with PSM brand tokens (`brand-red: #C8102E`, etc.) defined in `tailwind.config.ts`.
-- PostCSS config must stay as **`postcss.config.js` (CJS)** — Next.js build workers use `require()` to load it; `.mjs` breaks the build.
-- `output: "export"` (static export for GitHub Pages).
-- `turbopack.root` is set to the monorepo root in `next.config.ts` to fix Turbopack's workspace root detection.
+- `NEXT_PUBLIC_WIX_FUNCTIONS_BASE` (Actions variable `WIX_FUNCTIONS_BASE`)
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (Actions variable `GOOGLE_OAUTH_CLIENT_ID`); must equal the Wix
+  secret `GOOGLE_OAUTH_CLIENT_ID`
 
-### Node.js 22 + Next.js 16 Compatibility Patch
+## Other files
 
-`apps/psm-portal/scripts/patch-next-node22.js` runs as a `postinstall` hook and applies three fixes:
-1. Adds `"type":"commonjs"` to all `next/dist/compiled/*/package.json` files.
-2. Creates `@opentelemetry/api/build/esm/package.json` with `{"type":"module"}`.
-3. Clears `.next/cache/turbopack` to prevent stale cache entries.
-
-### Deployment
-
-- **Merge to `main` → auto-deploy.** `.github/workflows/pages.yaml` builds the `psm-portal`
-  static export and publishes it to **GitHub Pages**.
-- Backend runs on **Wix Velo** (functions + Secrets Manager); data in **Wix CMS**. No Cloud Run,
-  Artifact Registry, Cloud Build, WIF, or Terraform.
-- `security.yaml` runs report-only security scans on push to `main`.
-
-### Environment / Secrets
-
-- Portal: `NEXT_PUBLIC_WIX_FUNCTIONS_BASE` and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (repo Actions vars in CI).
-- Backend: Wix Secrets Manager (see `wix-velo/README.md`).
-- Never commit `.env` files.
+- `docs/delegation-prefixes.json`: member ID prefix codes (DNY, DCH, ...) and what they mean.
+- `apps/psm-portal/public/code_assets/`: certificate template, font and email images. The backend
+  and the emails it sends load these from `portal.polishyouth.org/code_assets/`, so do not rename
+  or delete them.
+- `.github/workflows/security.yaml`: report-only scans on push to `main`.
