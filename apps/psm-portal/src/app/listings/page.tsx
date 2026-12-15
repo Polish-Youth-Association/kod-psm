@@ -7,6 +7,7 @@ import { PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { useUser } from "@/components/userContext";
 import { IconBriefcase, IconPlus, IconRefresh, IconTrash, IconUsers, IconX } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 const STATUS_STYLE: Record<ListingStatus, string> = {
   DRAFT: "bg-gray-100 text-gray-600",
@@ -84,8 +85,8 @@ export default function ListingsPage() {
     try {
       const res = await wixApi.listJobs();
       setListings(res.listings);
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -137,8 +138,8 @@ export default function ListingsPage() {
       toast("success", res.listing?.status === "OPEN" ? "Listing is live" : "Listing saved", draft.title.trim());
       setEditing(null);
       await load();
-    } catch (e: any) {
-      toast("error", "Couldn't save the listing", e?.message ?? String(e));
+    } catch (e) {
+      toast("error", "Couldn't save the listing", errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -150,8 +151,8 @@ export default function ListingsPage() {
       await wixApi.saveJob({ action: "update", id: l.id, status });
       toast("success", status === "OPEN" ? "Listing is live" : "Listing closed", l.title);
       await load();
-    } catch (e: any) {
-      toast("error", "Couldn't update the listing", e?.message ?? String(e));
+    } catch (e) {
+      toast("error", "Couldn't update the listing", errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -165,8 +166,8 @@ export default function ListingsPage() {
       toast("success", "Listing deleted", l.title);
       setEditing(null);
       await load();
-    } catch (e: any) {
-      toast("error", "Couldn't delete", e?.message ?? String(e));
+    } catch (e) {
+      toast("error", "Couldn't delete", errorMessage(e));
     } finally {
       setBusy(null);
     }

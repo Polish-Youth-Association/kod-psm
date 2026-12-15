@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { wixApi, type OrgPerson } from "@/lib/wixApi";
 import { PageHeader } from "@/components/field";
 import { IconChevron, IconMail, IconRefresh, IconSearch, IconUsers } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 type View = "tree" | "teams";
 
@@ -142,10 +143,10 @@ export default function OrgPage() {
     setError(null);
     try {
       const data = await wixApi.listOrg();
-      if (!data.ok) throw new Error((data as any).error ?? "Failed to load the org chart");
+      if (!data.ok) throw new Error((data as { error?: string }).error ?? "Failed to load the org chart");
       setPeople(data.people ?? []);
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }

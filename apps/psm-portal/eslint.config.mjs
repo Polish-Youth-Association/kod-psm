@@ -15,14 +15,6 @@ const eslintConfig = defineConfig([
     // Plain Node (CommonJS) postinstall script.
     "scripts/**",
   ]),
-  {
-    // Existing code predates linting in CI. These stay visible as warnings so the check can
-    // block on everything else; tighten back to "error" once the warnings are cleared.
-    rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
-      "react-hooks/set-state-in-effect": "warn",
-    },
-  },
 ]);
 
 export default eslintConfig;

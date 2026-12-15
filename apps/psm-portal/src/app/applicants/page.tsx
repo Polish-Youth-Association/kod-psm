@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { wixApi, type Applicant, type ApplicantStatus, type JobListing } from "@/lib/wixApi";
+import { wixApi, type Applicant, type ApplicantStatus, type JobListing, type WixDate } from "@/lib/wixApi";
 import { PageHeader, Spinner } from "@/components/field";
 import { useToast } from "@/components/toast";
 import { IconRefresh, IconSearch, IconUsers, IconX } from "@/components/icons";
+import { errorMessage } from "@/lib/errors";
 
 const STATUSES: { key: ApplicantStatus; label: string; style: string }[] = [
   { key: "NEW", label: "New", style: "bg-brand-red-light text-brand-red" },
@@ -15,7 +16,7 @@ const STATUSES: { key: ApplicantStatus; label: string; style: string }[] = [
 const STATUS = Object.fromEntries(STATUSES.map((s) => [s.key, s])) as Record<ApplicantStatus, (typeof STATUSES)[number]>;
 const GENERAL = "__general";
 
-function when(v: any) {
+function when(v: WixDate) {
   if (!v) return "";
   const d = new Date(typeof v === "object" && "$date" in v ? v.$date : v);
   return isNaN(d.getTime()) ? "" : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
@@ -54,8 +55,8 @@ export default function ApplicantsPage() {
       const [a, l] = await Promise.all([wixApi.listApplicants(), wixApi.listJobs()]);
       setApplicants(a.applicants);
       setListings(l.listings);
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -93,8 +94,8 @@ export default function ApplicantsPage() {
       setApplicants((prev) => (prev ?? []).map((x) => (x.id === a.id ? res.applicant : x)));
       setSelected(res.applicant);
       toast("success", done, fullName(a));
-    } catch (e: any) {
-      toast("error", "Couldn't update the applicant", e?.message ?? String(e));
+    } catch (e) {
+      toast("error", "Couldn't update the applicant", errorMessage(e));
     } finally {
       setBusy(null);
     }
